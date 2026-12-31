@@ -48,16 +48,23 @@ All client types communicate with the same backend, which in turn stores data an
 
 A minimal snippet that activates page-view tracking so the business can measure traffic and conversions.
 
+**Setup order (important):**
+1. **Host your site first** — deploy to GitHub Pages, Netlify, Vercel, Firebase Hosting, etc. You need a live URL (e.g., `https://yourname.github.io/bookstore`).
+2. **Create a GA4 property** — go to [analytics.google.com](https://analytics.google.com) → Admin → Create Property → Data Stream → Web. Paste your live site URL. This gives you a **Measurement ID** (`G-XXXXXXXXXX`).
+3. **Paste the snippet** — replace `GA_MEASUREMENT_ID` with your real ID and add the code to your HTML `<head>`.
+
 ```html
 <!-- Global site tag (gtag.js) -->
-<script async src="https://www.googletagmanager.com/gtag/js?id=GA_MEASUREMENT_ID"></script>
+<script async src="https://www.googletagmanager.com/gtag/js?id=G-XXXXXXXXXX"></script>
 <script>
   window.dataLayer = window.dataLayer || [];
   function gtag(){dataLayer.push(arguments);}
   gtag('js', new Date());
-  gtag('config', 'GA_MEASUREMENT_ID');
+  gtag('config', 'G-XXXXXXXXXX');
 </script>
 ```
+
+> **Note:** The snippet uses a placeholder (`G-XXXXXXXXXX`). You must swap in your actual Measurement ID from the GA4 data stream settings. Without a live URL, you cannot complete step 2 — GA4 requires a website URL when creating the web data stream.
 
 ### Single Endpoint Serving All Clients
 
