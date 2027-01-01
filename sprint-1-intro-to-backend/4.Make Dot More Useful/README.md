@@ -93,6 +93,111 @@ if __name__ == '__main__':
     app.run(debug=True)
 ```
 
+#### How the API works
+
+This Flask app listens for `POST /contact` requests:
+
+1. **Extracts data** — Reads `name`, `phone`, and `message` from the form body using `request.form.get()`.
+2. **Validates** — Returns a `400 Bad Request` if any field is missing or empty after trimming whitespace.
+3. **Stores** — Appends the submission as a new row in `contacts.csv` with a UTC timestamp.
+4. **Responds** — Redirects the browser to `/thank-you` (you'll need to define that route separately, otherwise it returns 404).
+
+---
+
+## Making API Requests
+
+You can call this `/contact` endpoint from anywhere using any tool that sends HTTP `POST` requests.
+
+### Using **Command Prompt (cmd)**
+
+Windows includes `curl.exe` by default. Use `-d` for form fields:
+
+```cmd
+curl -X POST http://localhost:5000/contact ^
+     -d "name=Jane Doe" ^
+     -d "phone=555-1234" ^
+     -d "message=Hello there"
+```
+
+Or URL-encode values manually with `--data`:
+
+```cmd
+curl -X POST http://localhost:5000/contact ^
+     -d "name=Jane+Doe&phone=555-1234&message=Hello+there"
+```
+
+### Using **PowerShell**
+
+PowerShell aliases `curl` to `Invoke-WebRequest`, which uses `-Body` instead of `-d`.
+
+#### Native PowerShell (`Invoke-WebRequest`)
+
+```powershell
+Invoke-WebRequest -Uri 'http://localhost:5000/contact' -Method POST -Body @{
+    name    = 'Jane Doe'
+    phone   = '555-1234'
+    message = 'Hello there'
+} -UseBasicParsing | Select-Object -ExpandProperty StatusCode
+```
+
+#### Real `curl.exe` from PowerShell
+
+```powershell
+& "$env:SystemRoot\System32\curl.exe" -X POST http://localhost:5000/contact `
+     -d "name=Jane Doe" `
+     -d "phone=555-1234" `
+     -d "message=Hello there"
+```
+
+#### Temporarily remove the alias to use real `curl`
+
+```powershell
+Remove-Item alias:curl
+curl -X POST http://localhost:5000/contact `
+     -d "name=Jane Doe" `
+     -d "phone=555-1234" `
+     -d "message=Hello there"
+```
+
+### Using **Python (any directory)**
+
+First install the `requests` library once:
+
+```powershell
+py -m pip install requests --user
+```
+
+Then run this script (`test_api.py`) from anywhere:
+
+```python
+import requests
+
+url = 'http://localhost:5000/contact'
+data = {'name': 'Jane Doe', 'phone': '555-1234', 'message': 'Hello there'}
+
+try:
+    r = requests.post(url, data=data)
+    print(f"Status: {r.status_code}")
+    print(f"Location header: {r.headers.get('Location', 'no-location')}")
+except requests.exceptions.ConnectionError:
+    print("Connection refused — is the Flask server running?")
+```
+
+Run it:
+
+```powershell
+py test_api.py
+```
+
+---
+
+**Tip:** Always start the Flask server before making requests:
+
+```powershell
+cd "c:\path\to\your\project"
+py app.py
+```
+
 ### Google Apps Script on Form Submit
 
 Apps Script automatically triggers when a Google Form is submitted and appends the data to a linked sheet.
