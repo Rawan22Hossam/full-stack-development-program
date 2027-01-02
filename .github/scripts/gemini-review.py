@@ -47,7 +47,7 @@ Tips for the developer.
 
     # Call Gemini API
     api_key = os.environ.get('MODEL_API_KEY', '')
-    url = f'https://generativelanguage.googleapis.com/v1beta/models/gemini-1.5-flash:generateContent?key={api_key}'
+    url = f'https://generativelanguage.googleapis.com/v1/models/gemini-1.5-flash:generateContent?key={api_key}'
 
     request_data = json.dumps({
         'contents': [{'parts': [{'text': prompt}]}]
