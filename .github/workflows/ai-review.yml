@@ -24,51 +24,24 @@ jobs:
         env:
           API_KEY: ${{ secrets.MODEL_API_KEY }}
         run: |
-          # Read diff and truncate
-          DIFF=$(cat pr.diff | head -c 10000)
+          DIFF=$(cat pr.diff | head -c 8000)
 
-          # Create request body
-          cat > request.json << ENDOFBODY
+          cat > request.json << EOF
           {
             "contents": [{
               "parts": [{
-                "text": "Review this code diff. Be concise and helpful:\n\n$DIFF"
+                "text": "You are a helpful senior developer. Review this code diff:\n\n$DIFF\n\nProvide brief feedback:\n1. Summary of changes\n2. What looks good\n3. Suggestions for improvement\n4. Any bugs or issues"
               }]
             }]
           }
-          ENDOFBODY
+          EOF
 
-          # Try different model endpoints
-          MODELS=(
-            "https://generativelanguage.googleapis.com/v1/models/gemini-2.0-flash-exp:generateContent"
-            "https://generativelanguage.googleapis.com/v1/models/gemini-1.5-pro:generateContent"
-            "https://generativelanguage.googleapis.com/v1/models/gemini-pro:generateContent"
-          )
+          RESPONSE=$(curl -s -X POST \
+            "https://generativelanguage.googleapis.com/v1/models/gemini-2.5-flash:generateContent?key=$API_KEY" \
+            -H "Content-Type: application/json" \
+            -d @request.json)
 
-          SUCCESS=false
-          for URL in "${MODELS[@]}"; do
-            echo "Trying: $URL"
-            RESPONSE=$(curl -s -X POST \
-              "${URL}?key=$API_KEY" \
-              -H "Content-Type: application/json" \
-              -d @request.json)
-
-            if echo "$RESPONSE" | grep -q '"text":"'; then
-              echo "$RESPONSE" | grep -o '"text":"[^"]*"' | sed 's/"text":"//;s/"$//' > review.md
-              echo "Success with $URL"
-              SUCCESS=true
-              break
-            else
-              echo "Failed with this model"
-              echo "$RESPONSE" > last_error.json
-            fi
-          done
-
-          if [ "$SUCCESS" = false ]; then
-            echo "## AI Review (Failed)" > review.md
-            echo "All models failed. Check API quota and try again." >> review.md
-            cat last_error.json >> review.md
-          fi
+          echo "$RESPONSE" | grep -o '"text":"[^"]*"' | sed 's/"text":"//;s/"$//' > review.md
 
       - name: Post review comment
         run: gh pr comment ${{ github.event.pull_request.number }} --repo ${{ github.repository }} --body-file review.md
