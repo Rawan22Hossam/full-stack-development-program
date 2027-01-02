@@ -51,15 +51,14 @@ jobs:
             -d @review_request.json > gemini_response.json
 
           # Extract the review text
-          cat gemini_response.json | python3 -c "
+          cat gemini_response.json | python3 -c '
 import json, sys
 data = json.load(sys.stdin)
-text = data['candidates'][0]['content']['parts'][0]['text']
-# Save for next step
-with open('review_comment.md', 'w') as f:
+text = data["candidates"][0]["content"]["parts"][0]["text"]
+with open("review_comment.md", "w") as f:
     f.write(text)
-print('Review generated successfully')
-"
+print("Review generated successfully")
+'
 
       - name: Post review comment
         env:
