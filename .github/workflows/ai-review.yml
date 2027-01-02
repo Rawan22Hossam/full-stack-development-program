@@ -20,45 +20,54 @@ jobs:
       - name: Get PR diff
         run: git diff --no-color origin/main...HEAD > pr.diff
 
-      - name: Debug - Check API Key
-        env:
-          API_KEY: ${{ secrets.MODEL_API_KEY }}
-        run: |
-          echo "API Key first 10 chars: ${API_KEY:0:10}..."
-          if [ -z "$API_KEY" ]; then
-            echo "ERROR: API_KEY is empty!"
-            exit 1
-          fi
-
       - name: Call Gemini API
-        id: gemini
         env:
           API_KEY: ${{ secrets.MODEL_API_KEY }}
         run: |
           # Read diff and truncate
           DIFF=$(cat pr.diff | head -c 10000)
 
-          # Call API with verbose output
-          echo "Calling Gemini API..."
-          curl -v -X POST \
-            "https://generativelanguage.googleapis.com/v1beta/models/gemini-1.5-flash:generateContent?key=$API_KEY" \
-            -H "Content-Type: application/json" \
-            -d '{"contents":[{"parts":[{"text":"Hello"}]}]}' > response.json 2>&1
+          # Create request body
+          cat > request.json << ENDOFBODY
+          {
+            "contents": [{
+              "parts": [{
+                "text": "Review this code diff. Be concise and helpful:\n\n$DIFF"
+              }]
+            }]
+          }
+          ENDOFBODY
 
-          echo "Response:"
-          cat response.json
+          # Try different model endpoints
+          MODELS=(
+            "https://generativelanguage.googleapis.com/v1/models/gemini-2.0-flash-exp:generateContent"
+            "https://generativelanguage.googleapis.com/v1/models/gemini-1.5-pro:generateContent"
+            "https://generativelanguage.googleapis.com/v1/models/gemini-pro:generateContent"
+          )
 
-      - name: Extract and post review
-        if: always()
-        run: |
-          # Check if we got a valid response
-          if grep -q '"text":"' response.json 2>/dev/null; then
-            grep -o '"text":"[^"]*"' response.json | sed 's/"text":"//;s/"$//' > review.md
-            echo "Review generated!"
-          else
+          SUCCESS=false
+          for URL in "${MODELS[@]}"; do
+            echo "Trying: $URL"
+            RESPONSE=$(curl -s -X POST \
+              "${URL}?key=$API_KEY" \
+              -H "Content-Type: application/json" \
+              -d @request.json)
+
+            if echo "$RESPONSE" | grep -q '"text":"'; then
+              echo "$RESPONSE" | grep -o '"text":"[^"]*"' | sed 's/"text":"//;s/"$//' > review.md
+              echo "Success with $URL"
+              SUCCESS=true
+              break
+            else
+              echo "Failed with this model"
+              echo "$RESPONSE" > last_error.json
+            fi
+          done
+
+          if [ "$SUCCESS" = false ]; then
             echo "## AI Review (Failed)" > review.md
-            echo "Could not generate review. Check API key and quota." >> review.md
-            cat response.json >> review.md
+            echo "All models failed. Check API quota and try again." >> review.md
+            cat last_error.json >> review.md
           fi
 
       - name: Post review comment
