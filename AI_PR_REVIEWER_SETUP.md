@@ -27,7 +27,7 @@ This guide helps you set up an automated AI code reviewer for your GitHub pull r
 
 ## Recommended: Google Gemini (Easiest Free Option)
 
-Gemini 1.5 Flash has a generous free tier and works well for code review.
+Gemini 3.5 Flash Lite has a generous free tier and works well for code review.
 
 ### Step 1: Get Your Gemini API Key
 
