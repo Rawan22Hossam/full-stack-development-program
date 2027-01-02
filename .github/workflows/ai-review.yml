@@ -24,56 +24,10 @@ jobs:
         env:
           API_KEY: ${{ secrets.MODEL_API_KEY }}
         run: |
-          DIFF=$(cat pr.diff | head -c 6000)
-
-          cat > request.json << EOF
-          {
-            "contents": [{
-              "parts": [{
-                "text": "You are a helpful senior developer. Review this code diff. Provide concise feedback:\n\n$DIFF"
-              }]
-            }]
-          }
-          EOF
-
-          # Make API call and save raw response
-          curl -s -X POST \
-            "https://generativelanguage.googleapis.com/v1/models/gemini-2.5-flash:generateContent?key=$API_KEY" \
-            -H "Content-Type: application/json" \
-            -d @request.json > response.json
-
-          # Check if response contains an error
-          if grep -q '"error"' response.json; then
-            echo "## AI Review (API Error)" > review.md
-            cat response.json >> review.md
-            exit 0
-          fi
-
-          # Extract the text from response
-          # Handle both formats: "text":"..." and escaped newlines
-          REVIEW=$(python3 -c "
-import json
-import sys
-data = json.load(open('response.json'))
-try:
-    text = data['candidates'][0]['content']['parts'][0]['text']
-    # Escape special chars for file
-    print(text.replace(chr(92), '\\\\').replace(chr(10), '\n'))
-except:
-    print('No review generated')
-" 2>/dev/null)
-
-          if [ -z "$REVIEW" ] || [ "$REVIEW" = "None" ]; then
-            echo "## AI Review\nCould not extract review from API response." > review.md
-            echo "Response: $(cat response.json)" >> review.md
-          else
-            echo "$REVIEW" > review.md
-          fi
-
-          # Verify file is not empty
-          if [ ! -s review.md ]; then
-            echo "## AI Review\nReview generation failed. See workflow logs." > review.md
-          fi
+          DIFF=$(cat pr.diff | head -c 5000)
+          echo "{\"contents\":[{\"parts\":[{\"text\":\"Review this code diff: $DIFF\"}]}]}" > request.json
+          curl -s -X POST "https://generativelanguage.googleapis.com/v1/models/gemini-2.5-flash:generateContent?key=$API_KEY" -H "Content-Type: application/json" -d @request.json > response.json
+          python3 -c "import json; d=json.load(open('response.json')); print(d['candidates'][0]['content']['parts'][0]['text'])" > review.md 2>/dev/null || echo "AI Review failed" > review.md
 
       - name: Post review comment
         run: gh pr comment ${{ github.event.pull_request.number }} --repo ${{ github.repository }} --body-file review.md
