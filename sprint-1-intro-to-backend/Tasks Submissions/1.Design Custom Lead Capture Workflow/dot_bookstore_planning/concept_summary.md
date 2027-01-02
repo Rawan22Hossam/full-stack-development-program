@@ -10,13 +10,36 @@
 
 ## 1. Limitations of Current Static Site
 
-Our Dot Bookstore website is currently built as a **purely static site**, meaning it consists only of static files that appear directly to users' browsers without the ablity to enter any data .A static site has no way to:
+### The Supplied Landing Page
 
-- **Receive data from visitors** — The browser can only display content; it cannot send information back to the server for processing or storage.
-- **Process form submissions** — When a user fills out a form on a static page, there's no server to receive that data, validate it, or save it anywhere.
-- **Store user information** — Static files exist on a web server but cannot create or modify to this data or files, or other storage systems.
+The provided `dot_bookstore_landing.html` page shows exactly the problem the marketing team faces. The page displays a visually complete form with:
+- **Name input field** — Read-only (user cannot type in it)
+- **Email input field** — Read-only (user cannot type in it)
+- **"Sign Up" button** — Disabled (clicking does nothing)
+- **Status message** — "Data collection is currently inactive"
 
-Think of it like a physical bookstore display window: customers can see the books (static content), but they have no way to hand you their contact information to join a waitlist because there's no counter, no staff member, and no filing system to receive and store their details.
+The page is purely decorative. It looks like a form, but it cannot accept or store any user data.
+
+### Why Static Sites Cannot Capture Leads
+
+Our Dot Bookstore website is currently built as a **purely static site**, meaning it consists only of HTML, CSS, and JavaScript files that are served directly to users' browsers. A static site has no backend code to process data.
+
+Think of it like this client-server analogy:
+
+| Component | Analogy |
+|-----------|---------|
+| **Browser** | A customer in a bookstore |
+| **HTTP Request** | A filled-out order form or letter |
+| **Server** | The shop counter/staff |
+
+The customer (browser) can fill out a form (enter data), but if there's no staff at the counter (no backend server), nobody receives the order. The browser CAN send form data — the problem is that a **static host has no program to receive and process it**.
+
+Key limitations:
+- **No data receiver** — A static host only serves files; it cannot receive or process incoming form data.
+- **No form processing** — When a user fills out a form on a static page, there's no server-side code to validate, save, or act on that data.
+- **No data storage** — Static files cannot write to databases, CSV files, or any persistent storage.
+
+For a waitlist, we need a **backend server** (like Flask) running on the host to receive the data, validate it, and save it to a file.
 
 ---
 
@@ -37,12 +60,17 @@ For our lead capture form, we **must use POST**. Here's why:
 
 | Factor | GET | POST |
 |--------|-----|------|
-| **Data visibility** | Visible in URL | Hidden from user |
+| **Data location** | In the URL (visible in address bar) | In the request body (not in URL) |
 | **Data length limit** | ~2000 characters | No practical limit |
 | **Idempotency** | Same request = same result | Can change server state |
 | **Use case** | Retrieving data | Submitting data |
 
-POST is the only appropriate method for securely capturing user data like email addresses and storing them on our server.
+**Important security note:** POST does not encrypt data by itself. To protect user data, the form must be served over **HTTPS**, which encrypts the entire request (including the body) during transmission. Without HTTPS, the data in a POST request could be intercepted.
+
+POST is the appropriate method for submitting form data because:
+1. Data is not exposed in the URL, reducing accidental sharing
+2. No length restrictions for email addresses or long messages
+3. Allows the server to create or modify data (like adding a new lead)
 
 ---
 
@@ -98,11 +126,28 @@ Given that this is a book club waitlist (not a one-time campaign), the investmen
 
 ## 4. Proposed Lead Capture Workflow
 
+### What is Flask?
+
+**Flask** is a lightweight Python web framework — a set of tools that makes it easy to build web servers. With Flask, we can create a simple backend that:
+- Listens for HTTP requests (like POST from our form)
+- Processes the data (validates, formats)
+- Saves it to a CSV file
+- Returns a response to the browser
+
+### What the Visitor Sees
+
+- **Before submission:** The form fields are editable, and the button is enabled.
+- **On submit:** A brief loading indicator (optional).
+- **On success:** A "Thank you! You've been added to the waitlist" message.
+- **On error:** A clear error message explaining what went wrong.
+
+### Our Lead Capture Flow
+
 Our lead capture flow follows these four stages:
 
 1. **Client (Browser)** — User fills form, client-side code validates input, then submits a POST request.
 2. **Network** — The HTTP POST request travels from browser to server over the network.
-3. **Server (Backend)** — backend server receives the request, validates data again, and appends it to the CSV file.
-4. **Storage (CSV)** — Lead data is permanently stored in leads.csv for future marketing use.
+3. **Server (Backend)** — Flask receives the request, validates data again, and appends it to the CSV file.
+4. **Storage (CSV)** — Lead data is permanently stored in `leads.csv` for future marketing use.
 
 *See lead_capture_workflow.md for detailed visual diagrams of this flow.*
