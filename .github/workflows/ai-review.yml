@@ -25,27 +25,11 @@ jobs:
           API_KEY: ${{ secrets.MODEL_API_KEY }}
         run: |
           DIFF=$(cat pr.diff | head -c 3000)
-          echo "{\"contents\":[{\"parts\":[{\"text\":\"Review this: $DIFF\"}]}]}" > request.json
+          echo "{\"contents\":[{\"parts\":[{\"text\":\"Review this code diff concisely: $DIFF\"}]}]}" > request.json
           curl -s -X POST "https://generativelanguage.googleapis.com/v1/models/gemini-2.5-flash:generateContent?key=$API_KEY" -H "Content-Type: application/json" -d @request.json > response.json
-          cat response.json > debug_response.txt
-          head -c 300 response.json
 
       - name: Extract review
-        run: |
-          python3 -c "
-import json
-try:
-    d = json.load(open('response.json'))
-    if 'error' in d:
-        print('## API Error')
-        print(json.dumps(d))
-    else:
-        text = d['candidates'][0]['content']['parts'][0]['text']
-        print(text)
-except Exception as e:
-    print('## AI Review Failed')
-    print('Error:', str(e))
-" > review.md
+        run: python3 .github/scripts/extract-review.py > review.md
 
       - name: Post comment
         run: gh pr comment ${{ github.event.pull_request.number }} --repo ${{ github.repository }} --body-file review.md
