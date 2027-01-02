@@ -1,0 +1,70 @@
+name: AI PR Reviewer (Gemini)
+
+on:
+  pull_request:
+    types: [opened, synchronize, reopened]
+    branches:
+      - main
+
+permissions:
+  contents: read
+  pull-requests: write
+
+jobs:
+  review:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repo
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Get PR diff
+        run: |
+          git diff origin/${{ github.base_ref }}...HEAD > pr.diff
+
+      - name: Review with Gemini
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          MODEL_API_KEY: ${{ secrets.MODEL_API_KEY }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+          REPO: ${{ github.repository }}
+          PR_TITLE: ${{ github.event.pull_request.title }}
+          PR_BODY: ${{ github.event.pull_request.body }}
+        run: |
+          # Prepare the prompt
+          cat << 'EOF' > review_request.json
+          {
+            "contents": [
+              {
+                "parts": [
+                  {"text": "You are a helpful senior developer reviewing pull requests. Provide concise, constructive feedback.\n\nReview this PR:\n\nTitle: ${{ env.PR_TITLE }}\nDescription: ${{ env.PR_BODY }}\n\nCode changes:\n$(cat pr.diff)\n\nProvide your review in this format:\n\n## Summary\n[Brief overview of changes]\n\n## What Looks Good\n- [Point 1]\n- [Point 2]\n\n## Suggestions for Improvement\n- [Point 1 with code example if needed]\n- [Point 2]\n\n## Potential Issues\n- [Any bugs, security concerns, or errors]\n\n## Learning Notes (if applicable)\n- [Tips to help the developer learn]"}
+                ]
+              }
+            ]
+          }
+          EOF
+
+          # Call Gemini API
+          curl -X POST "https://generativelanguage.googleapis.com/v1beta/models/gemini-1.5-flash:generateContent?key=${{ secrets.MODEL_API_KEY }}" \
+            -H "Content-Type: application/json" \
+            -d @review_request.json > gemini_response.json
+
+          # Extract the review text
+          cat gemini_response.json | python3 -c "
+import json, sys
+data = json.load(sys.stdin)
+text = data['candidates'][0]['content']['parts'][0]['text']
+# Save for next step
+with open('review_comment.md', 'w') as f:
+    f.write(text)
+print('Review generated successfully')
+"
+
+      - name: Post review comment
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+          REPO: ${{ github.repository }}
+        run: |
+          gh pr comment "$PR_NUMBER" --repo "$REPO" --body-file review_comment.md
