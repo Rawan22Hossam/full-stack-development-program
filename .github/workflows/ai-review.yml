@@ -20,12 +20,46 @@ jobs:
       - name: Get PR diff
         run: git diff --no-color origin/main...HEAD > pr.diff
 
-      - name: Run Gemini Review
+      - name: Debug - Check API Key
         env:
-          MODEL_API_KEY: ${{ secrets.MODEL_API_KEY }}
-          PR_TITLE: ${{ github.event.pull_request.title }}
-          PR_BODY: ${{ github.event.pull_request.body }}
-        run: python3 .github/scripts/gemini-review.py
+          API_KEY: ${{ secrets.MODEL_API_KEY }}
+        run: |
+          echo "API Key first 10 chars: ${API_KEY:0:10}..."
+          if [ -z "$API_KEY" ]; then
+            echo "ERROR: API_KEY is empty!"
+            exit 1
+          fi
+
+      - name: Call Gemini API
+        id: gemini
+        env:
+          API_KEY: ${{ secrets.MODEL_API_KEY }}
+        run: |
+          # Read diff and truncate
+          DIFF=$(cat pr.diff | head -c 10000)
+
+          # Call API with verbose output
+          echo "Calling Gemini API..."
+          curl -v -X POST \
+            "https://generativelanguage.googleapis.com/v1beta/models/gemini-1.5-flash:generateContent?key=$API_KEY" \
+            -H "Content-Type: application/json" \
+            -d '{"contents":[{"parts":[{"text":"Hello"}]}]}' > response.json 2>&1
+
+          echo "Response:"
+          cat response.json
+
+      - name: Extract and post review
+        if: always()
+        run: |
+          # Check if we got a valid response
+          if grep -q '"text":"' response.json 2>/dev/null; then
+            grep -o '"text":"[^"]*"' response.json | sed 's/"text":"//;s/"$//' > review.md
+            echo "Review generated!"
+          else
+            echo "## AI Review (Failed)" > review.md
+            echo "Could not generate review. Check API key and quota." >> review.md
+            cat response.json >> review.md
+          fi
 
       - name: Post review comment
         run: gh pr comment ${{ github.event.pull_request.number }} --repo ${{ github.repository }} --body-file review.md
